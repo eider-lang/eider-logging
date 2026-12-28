@@ -20,7 +20,7 @@
 You need [Eider](https://github.com/eider-lang/eider-lang#get-started) 0.11. In a project (`eider new app` makes one):
 
 ```sh
-eider add logging --git https://github.com/klxdev/eider-logging.git --version 0.11.0
+eider add logging --git https://github.com/eider-lang/eider-logging.git --version 0.11.1
 ```
 
 It prints that the package uses `clock` and `io`, and grants them in `eider.toml`: writing a record needs both. Then `import logging`.
