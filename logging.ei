@@ -37,9 +37,9 @@ import std.io
 import std.time
 import std.bytes
 
-pub type Level = | Debug | Info | Warn | Error | Off
+type Level = | Debug | Info | Warn | Error | Off
 
-fn rank(l: Level) -> i32 {
+private fn rank(l: Level) -> i32 {
     match l {
         Debug => 0
         Info => 1
@@ -50,7 +50,7 @@ fn rank(l: Level) -> i32 {
 }
 
 /// "debug", "info", "warn", "error" or "off".
-pub fn level_name(l: Level) -> str {
+fn level_name(l: Level) -> str {
     match l {
         Debug => "debug"
         Info => "info"
@@ -61,7 +61,7 @@ pub fn level_name(l: Level) -> str {
 }
 
 /// The level named by `s` (as `level_name` gives it; ASCII letters of any case), if there is one.
-pub fn parse_level(s: String) -> Option[Level] {
+fn parse_level(s: String) -> Option[Level] {
     let mut t: List[u8] = List.new()
     for b in s.bytes() {
         if b >= 65 && b <= 90 { t.push(b + 32) } else { t.push(b) }
@@ -75,17 +75,17 @@ pub fn parse_level(s: String) -> Option[Level] {
 }
 
 /// A key and its value already written as JSON.
-pub type Field = { key: String, json: List[u8] }
+type Field = { key: String, json: List[u8] }
 
-fn lit(s: str) -> List[u8] { String.from(s).bytes() }
+private fn lit(s: str) -> List[u8] { String.from(s).bytes() }
 
-fn hex(n: u8) -> u8 {
+private fn hex(n: u8) -> u8 {
     if n < 10 { return 48 + n }
     87 + n
 }
 
 /// `s` as a JSON string, quotes included.
-pub fn quote(s: List[u8]) -> List[u8] {
+fn quote(s: List[u8]) -> List[u8] {
     let mut o: List[u8] = List.new()
     o.push(34)
     for b in s {
@@ -111,25 +111,25 @@ pub fn quote(s: List[u8]) -> List[u8] {
 }
 
 /// A text value: `"key":"value"`.
-pub fn text(key: str, value: String) -> Field { Field(String.from(key), quote(value.bytes())) }
+fn text(key: str, value: String) -> Field { Field(String.from(key), quote(value.bytes())) }
 
 /// A signed integer value.
-pub fn int(key: str, value: i64) -> Field { Field(String.from(key), String.from_int(value).bytes()) }
+fn int(key: str, value: i64) -> Field { Field(String.from(key), String.from_int(value).bytes()) }
 
 /// An unsigned integer value.
-pub fn uint(key: str, value: u64) -> Field { Field(String.from(key), bytes.from_u64(value)) }
+fn uint(key: str, value: u64) -> Field { Field(String.from(key), bytes.from_u64(value)) }
 
 /// A boolean value.
-pub fn flag(key: str, value: bool) -> Field {
+fn flag(key: str, value: bool) -> Field {
     if value { return Field(String.from(key), lit("true")) }
     Field(String.from(key), lit("false"))
 }
 
 /// Fields for a record, built one after another: `log.fields().text("addr", a).int("n", 4)`.
-pub type Fields = { list: List[Field] }
+type Fields = { list: List[Field] }
 
 /// No fields.
-pub fn fields() -> Fields { Fields(List.new()) }
+fn fields() -> Fields { Fields(List.new()) }
 
 impl Fields {
     fn add(self, f: Field) -> Fields {
@@ -145,9 +145,9 @@ impl Fields {
 }
 
 /// An error value: the field `error` with the message.
-pub fn error(message: String) -> Field { Field(String.from("error"), quote(message.bytes())) }
+fn error(message: String) -> Field { Field(String.from("error"), quote(message.bytes())) }
 
-fn pad(inout o: List[u8], n: i64, width: i64) {
+private fn pad(inout o: List[u8], n: i64, width: i64) {
     let mut digits = bytes.from_u64(n as u64)
     while digits.len() < (width as usize) {
         let mut z = lit("0")
@@ -158,7 +158,7 @@ fn pad(inout o: List[u8], n: i64, width: i64) {
 }
 
 /// Milliseconds since the Unix epoch as "2026-11-01T12:34:56.789Z" (UTC).
-pub fn rfc3339(ms: i64) -> List[u8] {
+fn rfc3339(ms: i64) -> List[u8] {
     let mut days = ms / 86400000
     let mut rem = ms % 86400000
     if rem < 0 {
@@ -197,7 +197,7 @@ pub fn rfc3339(ms: i64) -> List[u8] {
 
 /// One record as a memory sink keeps it: the time, level and message, and its fields (the
 /// logger's own, its context's, then the call's).
-pub type Record = { time_ms: i64, level: Level, msg: String, fields: Fields }
+type Record = { time_ms: i64, level: Level, msg: String, fields: Fields }
 
 impl Record {
     /// The JSON text of the field `key` (`"abc"` with its quotes, `4`, `true`), if the record has it
@@ -217,10 +217,10 @@ impl Record {
 }
 
 /// The records written to a memory sink, in order. Copies share the records.
-pub type Memory = { st: Mutex[List[Record]] }
+type Memory = { st: Mutex[List[Record]] }
 
 /// An empty memory sink: `to_memory(min, mem)` makes a logger that writes to it.
-pub fn memory() -> Memory { Memory(Mutex.new(List.new())) }
+fn memory() -> Memory { Memory(Mutex.new(List.new())) }
 
 impl Memory {
     fn add(self, r: Record) {
@@ -251,25 +251,25 @@ impl Memory {
     fn clear(self) { self.st.set(List.new()) }
 }
 
-pub type Dest = | Stderr | Stdout | Mem(sink: Memory)
+type Dest = | Stderr | Stdout | Mem(sink: Memory)
 
-pub type Logger = { min: Level, base: Fields, dest: Dest, ctx: List[fn() -> Fields] }
+type Logger = { min: Level, base: Fields, dest: Dest, ctx: List[fn() -> Fields] }
 
 /// A logger writing records at `min` or above to stderr.
-pub fn new(min: Level) -> Logger { Logger(min, fields(), Stderr, List.new()) }
+fn new(min: Level) -> Logger { Logger(min, fields(), Stderr, List.new()) }
 
 /// A logger writing records at `min` or above to stdout.
-pub fn to_stdout(min: Level) -> Logger { Logger(min, fields(), Stdout, List.new()) }
+fn to_stdout(min: Level) -> Logger { Logger(min, fields(), Stdout, List.new()) }
 
 /// A logger keeping the records at `min` or above in `mem` instead of writing them (for tests).
-pub fn to_memory(min: Level, mem: Memory) -> Logger { Logger(min, fields(), Mem(mem), List.new()) }
+fn to_memory(min: Level, mem: Memory) -> Logger { Logger(min, fields(), Mem(mem), List.new()) }
 
 /// A logger that writes nothing (the minimum level `Off`).
-pub fn off() -> Logger { new(Off) }
+fn off() -> Logger { new(Off) }
 
 /// One record as a line (no trailing newline): time, level, msg, the logger's fields, then
 /// `fields`. A field named time, level or msg would repeat a key; don't.
-pub fn format(time_ms: i64, level: Level, msg: String, base: Fields, more: Fields) -> List[u8] {
+fn format(time_ms: i64, level: Level, msg: String, base: Fields, more: Fields) -> List[u8] {
     let mut o = lit("\x7b\"time\":")
     bytes.append(inout o, quote(rfc3339(time_ms)))
     bytes.append(inout o, lit(",\"level\":\""))
